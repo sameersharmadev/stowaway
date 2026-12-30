@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Copy, Scan } from 'lucide-react';
+import { ArrowRight, Check, Copy } from 'lucide-react';
 import {
   buildPublicLabelSnapshot,
   loadOrCreateScanRecord,
   type PublicLabelSnapshot,
 } from '../../../lib/scan-store.ts';
+import StowawayLogo from '../../../components/StowawayLogo.tsx';
 import ThemeToggle from '../../../components/ThemeToggle.tsx';
 
 function formatEngine(hint: 'godot' | 'unity' | 'other'): string {
@@ -81,7 +82,7 @@ export default function PublicLabelPage() {
         <header className="border-b border-[#e2e2dd] bg-white">
           <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between px-6">
             <Link href="/" className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
-              <Scan className="h-[17px] w-[17px] text-[#0f766e]" strokeWidth={2.2} />
+              <StowawayLogo size={24} />
               <span>Stowaway</span>
             </Link>
           </div>
@@ -153,7 +154,7 @@ export default function PublicLabelPage() {
       <header className="border-b border-[#e2e2dd] bg-white">
         <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
-            <Scan className="h-[17px] w-[17px] text-[#0f766e]" strokeWidth={2.2} />
+            <StowawayLogo size={24} />
             <span>Stowaway</span>
           </Link>
 
@@ -254,7 +255,7 @@ export default function PublicLabelPage() {
         <div className="mt-5 text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#0f766e] hover:text-[#115e59] hover:underline"
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--accent-teal)] hover:text-[var(--accent-teal-dark)] hover:underline"
           >
             <span>Audit your own game project</span>
             <ArrowRight className="h-3.5 w-3.5" />

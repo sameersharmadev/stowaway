@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { Scan } from 'lucide-react';
+import StowawayLogo from '../../../components/StowawayLogo.tsx';
 import TriageWorkspace from '../../../components/TriageWorkspace.tsx';
 import {
   loadOrCreateScanRecord,
@@ -79,7 +79,7 @@ export default function ScanDetailPage() {
         <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="mx-auto flex h-14 max-w-[1280px] items-center px-6">
             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
+              <StowawayLogo size={26} />
               <span>Stowaway</span>
             </Link>
           </div>

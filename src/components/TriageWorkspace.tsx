@@ -21,12 +21,12 @@ import {
   Info,
   Link2,
   List,
-  Scan,
   Search,
   X,
 } from 'lucide-react';
 import { exportLockfileJson } from '../lib/scan-session.ts';
 import type { DisclosureState } from '../lib/scan-store.ts';
+import StowawayLogo from './StowawayLogo.tsx';
 import ThemeToggle from './ThemeToggle.tsx';
 import {
   getStatusLabel,
@@ -374,6 +374,7 @@ export default function TriageWorkspace({
 
   // Disclosure modal state
   const [showDisclosureModal, setShowDisclosureModal] = useState(false);
+  const [showCoveragePopover, setShowCoveragePopover] = useState(false);
   const [preGenDraft, setPreGenDraft] = useState(initialDisclosure?.preGenerated ?? '');
   const [liveGenDraft, setLiveGenDraft] = useState(initialDisclosure?.liveGenerated ?? '');
 
@@ -507,6 +508,7 @@ export default function TriageWorkspace({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setShowDisclosureModal(false);
+        setShowCoveragePopover(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -674,7 +676,7 @@ export default function TriageWorkspace({
               className="flex items-center gap-2 font-semibold tracking-tight text-[var(--text-primary)] hover:opacity-80"
               title="Back to Stowaway home"
             >
-              <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
+              <StowawayLogo size={26} />
               <span>Stowaway</span>
             </button>
             <span className="text-[#c4c4be]">/</span>
@@ -717,114 +719,11 @@ export default function TriageWorkspace({
         </div>
       </header>
 
-      {/* Full-width Split Layout: Stats + File Browser (left) | Fixed Inspector Sidebar (right) */}
+      {/* Full-width Split Layout: File Browser (left) | Fixed Inspector Sidebar (right) */}
       <div className="grid w-full items-start lg:grid-cols-[minmax(0,1fr)_400px]">
-        <main className="min-w-0 px-6 pb-16 pt-5">
-          {/* 6-column KPI Summary Strip */}
-          <section className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:grid-cols-3 sm:divide-y-0 xl:grid-cols-6 xl:divide-x">
-            <div className="px-4 py-3.5">
-              <p className="text-[11.5px] text-[var(--text-muted)]">Total</p>
-              <p className="mt-0.5 font-mono text-[20px] font-medium tabular-nums text-[var(--text-primary)]">
-                {counts.total}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="text-[11.5px] text-[var(--text-muted)]">Needs review</p>
-              <p className="mt-0.5 font-mono text-[20px] font-medium tabular-nums text-[var(--text-primary)]">
-                {counts.needsReview}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="text-[11.5px] text-[var(--text-muted)]">Flagged</p>
-              <p className="mt-0.5 font-mono text-[20px] font-medium tabular-nums text-[#b91c1c]">
-                {counts.flagged}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="text-[11.5px] text-[var(--text-muted)]">Unverified</p>
-              <p className="mt-0.5 font-mono text-[20px] font-medium tabular-nums text-[var(--text-primary)]">
-                {counts.unverified}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="text-[11.5px] text-[var(--text-muted)]">Changed</p>
-              <p className="mt-0.5 font-mono text-[20px] font-medium tabular-nums text-[#9a3412]">
-                {counts.changed}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="text-[11.5px] text-[var(--text-muted)]">Paired</p>
-              <p className="mt-0.5 font-mono text-[20px] font-medium tabular-nums text-[var(--accent-teal)]">
-                {counts.paired}
-              </p>
-            </div>
-          </section>
-
-          {/* Scan Coverage Card (clean 2-column layout) */}
-          <section className="mt-3 overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
-              <h2 className="text-[12.5px] font-semibold text-[#141413]">Scan coverage</h2>
-              <span className="rounded-[6px] bg-[#f1f1ee] px-2 py-0.5 text-[11px] text-[#52524e]">
-                Unverified means unchecked, not confirmed human.
-              </span>
-            </div>
-
-            <div className="grid divide-y divide-[var(--border-subtle)] md:grid-cols-[1.6fr_1fr] md:divide-x md:divide-y-0">
-              {/* Checked */}
-              <div className="px-4 py-3">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                  Checked locally
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                  {[
-                    ['PNGs', session.coverage.checked.pngs],
-                    ['C2PA', session.coverage.checked.c2pa],
-                    ['IPTC', session.coverage.checked.iptc],
-                    ['Audio', session.coverage.checked.audio],
-                    ['Code', session.coverage.checked.code],
-                    ['Scratch', session.coverage.checked.scratchFolders],
-                  ].map(([label, val]) => (
-                    <div
-                      key={String(label)}
-                      className="rounded-[6px] bg-[#f7f7f5] px-2.5 py-1.5 text-center"
-                    >
-                      <p className="font-mono text-[13.5px] font-semibold tabular-nums text-[#141413]">
-                        {val}
-                      </p>
-                      <p className="text-[10.5px] text-[var(--text-muted)]">{label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Not verified */}
-              <div className="px-4 py-3">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-[#92400e]">
-                  Not verified
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {[
-                    ['.webp', session.coverage.notVerified.webpNoExif],
-                    ['.jpg', session.coverage.notVerified.strippedJpg],
-                    ['No source', lackSourceLive],
-                  ].map(([label, val]) => (
-                    <div
-                      key={String(label)}
-                      className="rounded-[6px] bg-[#f1f1ee] px-2.5 py-1.5 text-center"
-                    >
-                      <p className="font-mono text-[13.5px] font-semibold tabular-nums text-[#141413]">
-                        {val}
-                      </p>
-                      <p className="text-[10.5px] text-[var(--text-secondary)]">{label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Left: Tabs + Filter + List/Tree */}
-          <section className="mt-5 min-w-0">
+        <main className="min-w-0 px-6 pb-16 pt-4">
+          {/* Tabs + Filter + List/Tree */}
+          <section className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-5 overflow-x-auto">
                 {tabs.map((tab) => {
@@ -1001,12 +900,10 @@ export default function TriageWorkspace({
         </main>
 
         {/* Right: Full-height Fixed Inspector Sidebar */}
-        <aside className="flex flex-col border-t border-[var(--border-subtle)] bg-white lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-l lg:border-t-0">
+        <aside className="flex flex-col border-t border-[var(--border-subtle)] bg-white pb-9 lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-l lg:border-t-0">
             {!selectedItem ? (
               <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[#f1f1ee] text-[#73736d]">
-                  <Scan className="h-5 w-5" strokeWidth={1.7} />
-                </div>
+                <StowawayLogo size={36} />
                 <h2 className="mt-3.5 text-[14px] font-semibold text-[#141413]">
                   Select a file to inspect
                 </h2>
@@ -1027,7 +924,7 @@ export default function TriageWorkspace({
                       <button
                         type="button"
                         onClick={() => void handleCopy(`path-${selectedItem.id}`, selectedItem.relativePath)}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] text-[#73736d] hover:bg-[#f7f7f5] hover:text-[#141413]"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-dropzone)] hover:text-[var(--text-primary)]"
                         title="Copy path"
                       >
                         {copiedKey === `path-${selectedItem.id}` ? (
@@ -1142,7 +1039,7 @@ export default function TriageWorkspace({
                             className={`rounded-[6px] px-1.5 py-1.5 text-[11px] font-medium transition-colors ${
                               active
                                 ? 'bg-[#141413] text-white'
-                                : 'text-[var(--text-secondary)] hover:text-[#141413]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                             }`}
                           >
                             {opt.label}
@@ -1179,7 +1076,7 @@ export default function TriageWorkspace({
                   <button
                     type="button"
                     onClick={handleExportLockfile}
-                    className="text-[12px] font-medium text-[var(--text-secondary)] hover:text-[#141413]"
+                    className="text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                   >
                     Export lockfile
                   </button>
@@ -1196,6 +1093,118 @@ export default function TriageWorkspace({
             )}
           </aside>
         </div>
+
+      {/* Single-row Bottom Status Bar (file-explorer style, all stats preserved) */}
+      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        {/* Optional upward coverage detail popover */}
+        {showCoveragePopover && (
+          <div className="absolute bottom-10 right-4 z-40 w-[320px] rounded-[8px] border border-[var(--border-subtle)] bg-white p-4 shadow-[0_8px_24px_rgba(20,20,19,0.12)]">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[12.5px] font-semibold text-[#141413]">Scan coverage</h3>
+              <button
+                type="button"
+                onClick={() => setShowCoveragePopover(false)}
+                className="rounded-[4px] p-0.5 text-[#73736d] hover:bg-[#f1f1ee]"
+                aria-label="Close coverage details"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">PNGs</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.checked.pngs}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">C2PA</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.checked.c2pa}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">IPTC</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.checked.iptc}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">Audio</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.checked.audio}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">Code</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.checked.code}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">Scratch</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.checked.scratchFolders}</dd>
+              </div>
+            </dl>
+            <div className="my-2.5 border-t border-[var(--border-subtle)]" />
+            <p className="text-[11px] font-medium text-[#92400e]">Not verified</p>
+            <dl className="mt-1 space-y-1 text-[12px]">
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">.webp (no EXIF/XMP)</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.notVerified.webpNoExif}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">Stripped .jpg</dt>
+                <dd className="font-mono tabular-nums">{session.coverage.notVerified.strippedJpg}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[var(--text-secondary)]">Lack source files</dt>
+                <dd className="font-mono tabular-nums">{lackSourceLive}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 rounded-[6px] bg-[#f1f1ee] px-2.5 py-1.5 text-[11px] text-[#52524e]">
+              Unverified means unchecked, not confirmed human.
+            </p>
+          </div>
+        )}
+
+        <div className="flex h-9 items-center justify-between gap-4 overflow-x-auto whitespace-nowrap px-4 font-mono text-[11px] text-[var(--text-secondary)]">
+          {/* Left: Triage counts */}
+          <div className="flex shrink-0 items-center gap-3 tabular-nums">
+            <span>
+              <strong className="font-semibold text-[var(--text-primary)]">{counts.total}</strong> total
+            </span>
+            <span className="text-[var(--border-strong)]">|</span>
+            <span>
+              <strong className="font-semibold text-[var(--text-primary)]">{counts.needsReview}</strong> review
+            </span>
+            <span className="text-[#b91c1c]">
+              <strong className="font-semibold">{counts.flagged}</strong> flagged
+            </span>
+            <span>
+              <strong className="font-semibold text-[var(--text-primary)]">{counts.unverified}</strong> unverified
+            </span>
+            <span className="text-[#9a3412]">
+              <strong className="font-semibold">{counts.changed}</strong> changed
+            </span>
+            <span className="text-[var(--accent-teal)]">
+              <strong className="font-semibold">{counts.paired}</strong> paired
+            </span>
+          </div>
+
+          {/* Right: Scan coverage counts + info popover toggle */}
+          <button
+            type="button"
+            onClick={() => setShowCoveragePopover((prev) => !prev)}
+            className="flex shrink-0 items-center gap-2.5 rounded-[4px] px-1.5 py-0.5 tabular-nums transition-colors hover:bg-[#f1f1ee]"
+            title="Click for scan coverage details"
+          >
+            <span className="text-[var(--text-muted)]">Checked:</span>
+            <span>{session.coverage.checked.pngs} PNG</span>
+            <span>{session.coverage.checked.c2pa} C2PA</span>
+            <span>{session.coverage.checked.iptc} IPTC</span>
+            <span>{session.coverage.checked.audio} Audio</span>
+            <span>{session.coverage.checked.code} Code</span>
+            <span>{session.coverage.checked.scratchFolders} Scratch</span>
+            <span className="text-[var(--border-strong)]">|</span>
+            <span className="text-[#92400e]">Unchecked:</span>
+            <span>{session.coverage.notVerified.webpNoExif} .webp</span>
+            <span>{session.coverage.notVerified.strippedJpg} .jpg</span>
+            <span>{lackSourceLive} no source</span>
+            <Info className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+          </button>
+        </div>
+      </footer>
 
       {/* 2. Draft Disclosure Modal (680px centered #FFFFFF card) */}
       {showDisclosureModal && (
@@ -1227,7 +1236,7 @@ export default function TriageWorkspace({
                 type="button"
                 onClick={() => setShowDisclosureModal(false)}
                 aria-label="Close modal"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#73736d] hover:bg-[#f1f1ee] hover:text-[#141413]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-dropzone)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>

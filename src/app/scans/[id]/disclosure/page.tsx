@@ -10,7 +10,6 @@ import {
   Download,
   ExternalLink,
   RefreshCw,
-  Scan,
   ShieldAlert,
 } from 'lucide-react';
 import { exportLockfileJson } from '../../../../lib/scan-session.ts';
@@ -22,6 +21,7 @@ import {
   type StoredScanRecord,
 } from '../../../../lib/scan-store.ts';
 import { isFlagged } from '../../../../lib/types.ts';
+import StowawayLogo from '../../../../components/StowawayLogo.tsx';
 import ThemeToggle from '../../../../components/ThemeToggle.tsx';
 
 export default function DisclosureDraftPage() {
@@ -149,7 +149,7 @@ export default function DisclosureDraftPage() {
         <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="mx-auto flex h-14 max-w-[1280px] items-center px-6">
             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
+              <StowawayLogo size={26} />
               <span>Stowaway</span>
             </Link>
           </div>
@@ -187,7 +187,7 @@ export default function DisclosureDraftPage() {
         <div className="mx-auto flex h-14 max-w-[1280px] flex-wrap items-center justify-between gap-3 px-6">
           <div className="flex min-w-0 items-center gap-2.5 text-[14px]">
             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight hover:opacity-80">
-              <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
+              <StowawayLogo size={26} />
               <span>Stowaway</span>
             </Link>
             <span className="text-[#c4c4be]">/</span>
@@ -256,7 +256,7 @@ export default function DisclosureDraftPage() {
             <button
               type="button"
               onClick={handleSave}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--accent-teal)] px-4 text-[12.5px] font-medium text-white hover:bg-[var(--accent-teal-dark)]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0f766e] px-4 text-[12.5px] font-medium text-white transition-colors hover:bg-[#115e59]"
             >
               {savedNotice ? <Check className="h-3.5 w-3.5" /> : null}
               {savedNotice ? 'Saved locally' : 'Save draft'}

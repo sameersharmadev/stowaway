@@ -12,7 +12,6 @@ import {
   FolderPlus,
   Lock,
   Play,
-  Scan,
   ShieldAlert,
   X,
 } from 'lucide-react';
@@ -22,6 +21,7 @@ import {
   scanLocalFolderSession,
 } from '../lib/scan-session.ts';
 import { saveScanSession } from '../lib/scan-store.ts';
+import StowawayLogo from './StowawayLogo.tsx';
 import ThemeToggle from './ThemeToggle.tsx';
 
 interface DirHandleEntry {
@@ -159,7 +159,7 @@ export default function LandingClient() {
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
-            <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
+            <StowawayLogo size={26} />
             <span>Stowaway</span>
           </Link>
 
@@ -512,7 +512,7 @@ export default function LandingClient() {
       <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5 text-[12.5px] text-[var(--text-muted)]">
           <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
-            <Scan className="h-4 w-4 text-[var(--accent-teal)]" strokeWidth={2.2} />
+            <StowawayLogo size={22} />
             <span>Stowaway</span>
           </div>
           <p className="font-mono text-[11.5px]">

@@ -18,6 +18,10 @@ export const metadata: Metadata = {
   title: 'Stowaway: AI disclosure checker for indie games',
   description:
     'Catch forgotten AI metadata, leaked placeholders, and live AI code calls, entirely in your browser.',
+  icons: {
+    icon: '/stowaway-logo.webp',
+    apple: '/stowaway-logo.webp',
+  },
 };
 
 const themeInitScript = `

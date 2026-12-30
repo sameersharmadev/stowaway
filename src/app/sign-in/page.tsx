@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Folder, Scan } from 'lucide-react';
+import { ArrowRight, Folder } from 'lucide-react';
 import { listSavedScans, type StoredScanRecord } from '../../lib/scan-store.ts';
+import StowawayLogo from '../../components/StowawayLogo.tsx';
 import ThemeToggle from '../../components/ThemeToggle.tsx';
 
 export default function SignInPage() {
@@ -28,7 +29,7 @@ export default function SignInPage() {
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
-            <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
+            <StowawayLogo size={26} />
             <span>Stowaway</span>
           </Link>
           <div className="flex items-center gap-3">

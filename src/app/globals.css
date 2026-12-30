@@ -102,6 +102,14 @@ body {
   color: #2dd4bf !important;
 }
 
+:root[data-theme="dark"] .hover\:text-\[\#141413\]:hover {
+  color: #ededeb !important;
+}
+
+:root[data-theme="dark"] .hover\:text-\[\#115e59\]:hover {
+  color: #5eead4 !important;
+}
+
 :root[data-theme="dark"] .hover\:bg-neutral-50:hover,
 :root[data-theme="dark"] .hover\:bg-\[\#f7f7f5\]:hover,
 :root[data-theme="dark"] .hover\:bg-\[\#fafaf8\]:hover,
