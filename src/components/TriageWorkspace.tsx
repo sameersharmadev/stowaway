@@ -272,6 +272,29 @@ function EvidenceCard({
   );
 }
 
+function getSuggestedFix(item: ScanItem): string {
+  switch (item.status) {
+    case 'FLAGGED_METADATA':
+      return 'Replace with a clean export inside your engine, or mark it AI-generated so it appears in your Steam Pre-Generated disclosure.';
+    case 'FLAGGED_PLACEHOLDER':
+      return 'Delete or swap this placeholder inside Godot/Unity so scene references stay intact, then re-scan. Or mark it AI-generated if you plan to ship it.';
+    case 'FLAGGED_RUNTIME_AI':
+      return 'Remove the unused SDK/endpoint in your code editor, or keep it and document your guardrails under Live-Generated Content in the disclosure draft.';
+    case 'LOCK_CHANGED':
+      return 'Confirm what changed since your last stowaway-lock.json, mark the asset origin, and re-export the lockfile.';
+    case 'HINT_CONTEXT_PATH':
+      return 'Check whether this file came from an AI draft folder. Rename, replace, or declare its origin below.';
+    case 'SOURCE_PAIRED':
+      return 'No action required unless the editable source file itself used generative AI.';
+    case 'UNVERIFIED':
+      return 'Check the file origin manually and mark it Human-made, AI-generated, or Exempt so it is tracked in stowaway-lock.json.';
+    case 'USER_DECLARED_HUMAN':
+    case 'USER_DECLARED_AI':
+    case 'DISMISSED_EXEMPT':
+      return 'Decision recorded locally. Re-export stowaway-lock.json to save this choice in Git.';
+  }
+}
+
 function ExpandedFindingsPanel({
   item,
   copiedKey,
@@ -298,11 +321,30 @@ function ExpandedFindingsPanel({
     <div className="bg-[#f9f9f6] px-5 pb-4 pt-3.5 shadow-[inset_3px_0_0_#147a74]">
       {/* Metadata header row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-          <span>Findings</span>
-          <span className="rounded-full bg-[#e9e9e4] px-1.5 py-0.5 font-mono text-[10.5px] normal-case text-[#525252]">
-            {evidenceList.length}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            <span>Findings</span>
+            <span className="rounded-full bg-[#e9e9e4] px-1.5 py-0.5 font-mono text-[10.5px] normal-case text-[#525252]">
+              {evidenceList.length}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCopy(`path-${item.id}`, item.relativePath);
+            }}
+            className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-neutral-50"
+            title={`Copy ${item.relativePath}`}
+          >
+            {copiedKey === `path-${item.id}` ? (
+              <Check className="h-3 w-3 text-[#0f766e]" />
+            ) : (
+              <Copy className="h-3 w-3" />
+            )}
+            {copiedKey === `path-${item.id}` ? 'Path copied' : 'Copy path'}
+          </button>
         </div>
 
         {item.sha256 && (
@@ -344,6 +386,12 @@ function ExpandedFindingsPanel({
             }}
           />
         ))}
+      </div>
+
+      {/* Suggested fix */}
+      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-[#dbeae8] bg-[#f2f8f7] px-3 py-2 text-[12px] leading-[1.45] text-[#115e59]">
+        <span className="shrink-0 font-semibold">Suggested fix:</span>
+        <span>{getSuggestedFix(item)}</span>
       </div>
 
       {/* Triage action bar */}
@@ -424,9 +472,7 @@ export default function TriageWorkspace({
   const [activeTab, setActiveTab] = useState<FilterTab>('needs-review');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(
-    session.items[0]?.id ?? null,
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 

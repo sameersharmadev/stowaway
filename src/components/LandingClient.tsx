@@ -3,7 +3,19 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useRef, useState } from 'react';
-import { FileDiff, FileText, Folder, FolderPlus, Lock, Play, Scan } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  FileDiff,
+  FileText,
+  Folder,
+  FolderPlus,
+  Lock,
+  Play,
+  Scan,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
 import {
   buildSampleHollowRuinsSession,
   isIgnoredPath,
@@ -313,7 +325,201 @@ export default function LandingClient() {
             </article>
           </div>
         </section>
+
+        {/* How it works: 3-step flow */}
+        <section className="mt-20 border-t border-[var(--border-subtle)] pt-16">
+          <div className="max-w-2xl">
+            <p className="text-[12.5px] font-medium text-[var(--accent-teal)]">How it works</p>
+            <h2 className="mt-1.5 text-[28px] font-bold tracking-[-0.025em] text-[#111111]">
+              Three steps from messy project folder to honest disclosure
+            </h2>
+            <p className="mt-2.5 text-[15px] leading-[1.6] text-[var(--text-secondary)]">
+              Stay in Godot, Unity, Aseprite, Krita, Blender, or Photoshop. Stowaway reads your
+              project locally without modifying files or uploading raw assets.
+            </p>
+          </div>
+
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <span className="font-mono text-[11.5px] font-semibold text-[var(--accent-teal)]">
+                01
+              </span>
+              <h3 className="mt-2 text-[15.5px] font-semibold text-[var(--text-primary)]">
+                Scan locally in your browser
+              </h3>
+              <p className="mt-2 text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
+                Pick a source folder or drop a <code className="font-mono text-[12.5px]">.zip</code>.
+                We slice PNG headers for ComfyUI, A1111, and C2PA chunks, check audio and code, and
+                compute SHA-256 hashes right on your machine.
+              </p>
+            </article>
+
+            <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <span className="font-mono text-[11.5px] font-semibold text-[var(--accent-teal)]">
+                02
+              </span>
+              <h3 className="mt-2 text-[15.5px] font-semibold text-[var(--text-primary)]">
+                Inspect proof and blind spots
+              </h3>
+              <p className="mt-2 text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
+                Click any flagged row to inspect the actual chunk JSON, code snippet, placeholder
+                match, or lockfile diff. The Scan coverage card always lists what could not be
+                verified, like stripped JPEGs or WebP files.
+              </p>
+            </article>
+
+            <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <span className="font-mono text-[11.5px] font-semibold text-[var(--accent-teal)]">
+                03
+              </span>
+              <h3 className="mt-2 text-[15.5px] font-semibold text-[var(--text-primary)]">
+                Lock, draft, and share
+              </h3>
+              <p className="mt-2 text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
+                Export <code className="font-mono text-[12.5px]">stowaway-lock.json</code> to commit
+                with Git so future changes stand out, draft editable Steamworks survey copy, and
+                share a read-only Asset Ingredient Label without exposing private file paths.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        {/* Honest accounting vs black-box detectors */}
+        <section className="mt-20 grid gap-6 md:grid-cols-2">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-7 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+            <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              What Stowaway does well
+            </h2>
+            <p className="mt-1.5 text-[13.5px] text-[var(--text-secondary)]">
+              Built around asset accounting you can verify yourself.
+            </p>
+            <ul className="mt-5 space-y-3 text-[13.5px] leading-[1.5] text-[var(--text-secondary)]">
+              <li className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]" strokeWidth={2.2} />
+                <span>Finds leftover generator metadata inside PNG chunks, C2PA, IPTC, and audio tags.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]" strokeWidth={2.2} />
+                <span>Spots scratch or placeholder art copied out of draft folders into shipped assets.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]" strokeWidth={2.2} />
+                <span>Flags live LLM, image, or TTS SDK imports and API URLs left in game code.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]" strokeWidth={2.2} />
+                <span>Tracks every file hash in a lockfile so stripped or new assets get reviewed before launch.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[#f4f4f1] p-7">
+            <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              What it will not pretend to do
+            </h2>
+            <p className="mt-1.5 text-[13.5px] text-[var(--text-secondary)]">
+              Honest limits beat misleading green checkmarks.
+            </p>
+            <ul className="mt-5 space-y-3 text-[13.5px] leading-[1.5] text-[var(--text-secondary)]">
+              <li className="flex items-start gap-2.5">
+                <X className="mt-0.5 h-4 w-4 shrink-0 text-[#737373]" strokeWidth={2.2} />
+                <span>No pixel or audio &quot;AI detector&quot; scores (no fake &quot;94% AI&quot; guesses on stylized or pixel art).</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <X className="mt-0.5 h-4 w-4 shrink-0 text-[#737373]" strokeWidth={2.2} />
+                <span>No deceptive &quot;100% clean&quot; badge. Unchecked files stay marked <code className="font-mono text-[12px]">UNVERIFIED</code>.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <X className="mt-0.5 h-4 w-4 shrink-0 text-[#737373]" strokeWidth={2.2} />
+                <span>Does not decode invisible watermarks or unpack compiled <code className="font-mono text-[12px]">.pck</code> / <code className="font-mono text-[12px]">.exe</code> builds.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <X className="mt-0.5 h-4 w-4 shrink-0 text-[#737373]" strokeWidth={2.2} />
+                <span>Not legal advice or a formal Valve compliance guarantee. You always review the final draft.</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        {/* Steamworks Content Survey split */}
+        <section className="mt-20 border-t border-[var(--border-subtle)] pt-16">
+          <div className="max-w-2xl">
+            <h2 className="text-[24px] font-bold tracking-[-0.025em] text-[#111111]">
+              Structured around Steam&apos;s Content Survey
+            </h2>
+            <p className="mt-2 text-[14.5px] leading-[1.6] text-[var(--text-secondary)]">
+              Drafts map directly to the two player-facing categories Valve asks indie teams to
+              describe before release.
+            </p>
+          </div>
+
+          <div className="mt-6 grid gap-5 md:grid-cols-2">
+            <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--text-primary)]">
+                <FileText className="h-4 w-4 text-[var(--accent-teal)]" strokeWidth={1.9} />
+                <h3>Pre-Generated Content</h3>
+              </div>
+              <p className="mt-2.5 text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
+                Sprites, textures, UI icons, audio, dialogue, or store capsule art created with
+                generative AI before shipping. Stowaway groups flagged metadata, placeholder leaks,
+                and manually declared AI assets here.
+              </p>
+            </article>
+
+            <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--text-primary)]">
+                <ShieldAlert className="h-4 w-4 text-[#b45309]" strokeWidth={1.9} />
+                <h3>Live-Generated Content</h3>
+              </div>
+              <p className="mt-2.5 text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
+                Content generated while the game runs, such as NPC chat, runtime images, or live
+                TTS. When runtime SDKs are flagged, your draft also reminds you to document
+                guardrails against illegal content.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        {/* Bottom CTA */}
+        <section className="mt-20 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] sm:p-10">
+          <h2 className="text-[24px] font-bold tracking-[-0.025em] text-[#111111]">
+            See what is hiding in your project
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-[1.6] text-[var(--text-secondary)]">
+            Try the planted sample Godot project in one click, no account required.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleTrySample}
+              disabled={isScanning}
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#181818] px-5 text-[14px] font-medium text-white shadow-sm transition-colors hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Play className="h-3.5 w-3.5 fill-none" strokeWidth={2.2} />
+              {isScanning ? 'Scanning...' : 'Try sample Godot project'}
+            </button>
+            <Link
+              href="/label/hollow-ruins"
+              className="inline-flex h-11 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-white px-5 text-[14px] font-medium text-[var(--text-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors hover:bg-neutral-50"
+            >
+              View sample label
+              <ArrowRight className="h-4 w-4 text-[var(--text-secondary)]" />
+            </Link>
+          </div>
+        </section>
       </main>
+
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5 text-[12.5px] text-[var(--text-muted)]">
+          <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+            <Scan className="h-4 w-4 text-[var(--accent-teal)]" strokeWidth={2.2} />
+            <span>Stowaway</span>
+          </div>
+          <p className="font-mono text-[11.5px]">
+            Client-side scanning · 0 MB uploaded · Relative paths only
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
