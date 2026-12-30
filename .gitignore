@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+build/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env*.local
+.secrets/
+amplify.local.json
+.amplify/
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.log
