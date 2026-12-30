@@ -7,6 +7,7 @@ import { Scan } from 'lucide-react';
 import TriageWorkspace from '../../../components/TriageWorkspace.tsx';
 import {
   loadOrCreateScanRecord,
+  updateStoredDisclosure,
   updateStoredScanItem,
   type StoredScanRecord,
 } from '../../../lib/scan-store.ts';
@@ -49,6 +50,21 @@ export default function ScanDetailPage() {
     [scanId],
   );
 
+  const handleSaveDisclosure = useCallback(
+    (preGenerated: string, liveGenerated: string) => {
+      if (!record) return;
+      const next = updateStoredDisclosure(scanId, {
+        preGenerated,
+        liveGenerated,
+        storeBlurb: record.disclosure.storeBlurb,
+      });
+      if (next) {
+        setRecord(next);
+      }
+    },
+    [record, scanId],
+  );
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-[14px] text-[var(--text-muted)]">
@@ -77,13 +93,13 @@ export default function ScanDetailPage() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
               href="/scans/hollow-ruins"
-              className="rounded-lg bg-[#181818] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#2a2a2a]"
+              className="rounded-md bg-[#141413] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#2a2a28]"
             >
               Open sample project
             </Link>
             <Link
               href="/"
-              className="rounded-lg border border-[var(--border-strong)] bg-white px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-neutral-50"
+              className="rounded-md border border-[var(--border-subtle)] bg-white px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-neutral-50"
             >
               Back home
             </Link>
@@ -98,7 +114,9 @@ export default function ScanDetailPage() {
       session={record.session}
       scanId={record.id}
       labelSlug={record.slug}
+      initialDisclosure={record.disclosure}
       onUpdateItem={handleUpdateItem}
+      onSaveDisclosure={handleSaveDisclosure}
       onBackHome={() => router.push('/')}
     />
   );

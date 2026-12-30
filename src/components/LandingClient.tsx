@@ -165,7 +165,7 @@ export default function LandingClient() {
           <nav className="flex items-center gap-6">
             <a
               href="#how-it-works"
-              className="text-[13px] font-medium text-[var(--accent-teal)] transition-colors hover:text-[var(--accent-teal-dark)]"
+              className="text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--text-secondary)]"
             >
               How it works
             </a>
@@ -188,10 +188,8 @@ export default function LandingClient() {
             <p className="mb-3 text-[13px] font-medium text-[var(--text-muted)]">
               AI disclosure checker for indie games
             </p>
-            <h1 className="text-[42px] font-bold leading-[1.06] tracking-[-0.035em] text-[#111111] sm:text-[52px]">
-              Check your game assets
-              <br />
-              before Steam does.
+            <h1 className="max-w-xl text-balance text-[38px] font-bold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-[46px] lg:text-[48px]">
+              Check your game for AI traces before Steam does.
             </h1>
             <p className="mt-5 max-w-lg text-[17px] leading-[1.55] text-[var(--text-secondary)]">
               Catch forgotten AI metadata, leaked placeholders, and live AI code calls, entirely in
@@ -280,7 +278,7 @@ export default function LandingClient() {
         )}
 
         {/* What gets checked */}
-        <section id="how-it-works" className="mt-16 scroll-mt-10 md:mt-20">
+        <section className="mt-16 scroll-mt-10 md:mt-20">
           <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             What gets checked
           </h2>
@@ -327,9 +325,9 @@ export default function LandingClient() {
         </section>
 
         {/* How it works: 3-step flow */}
-        <section className="mt-20 border-t border-[var(--border-subtle)] pt-16">
+        <section id="how-it-works" className="mt-20 border-t border-[var(--border-subtle)] pt-16">
           <div className="max-w-2xl">
-            <p className="text-[12.5px] font-medium text-[var(--accent-teal)]">How it works</p>
+            <p className="text-[12.5px] font-medium text-[var(--text-primary)]">How it works</p>
             <h2 className="mt-1.5 text-[28px] font-bold tracking-[-0.025em] text-[#111111]">
               Three steps from messy project folder to honest disclosure
             </h2>

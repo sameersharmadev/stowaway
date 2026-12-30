@@ -36,8 +36,12 @@ export interface PublicLabelSnapshot {
     reviewed: number;
     needsReview: number;
     flagged: number;
+    flaggedInitial: number;
+    flaggedResolved: number;
     declaredHuman: number;
     declaredAi: number;
+    preGenAi: number;
+    liveGenAi: number;
     sourcePaired: number;
     exempt: number;
     unverified: number;
@@ -62,20 +66,44 @@ export function slugifyProjectName(name: string): string {
   return cleaned || 'untitled-project';
 }
 
+export function formatProjectTitle(slugOrName: string): string {
+  if (slugOrName === 'hollow-ruins') return 'Hollow Ruins';
+  return slugOrName
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 export function buildDefaultDisclosure(session: ScanSession): DisclosureState {
   const draft = buildDisclosureDraft(session);
-  const flagged = session.items.filter((i) => isFlagged(i.status)).length;
-  const declaredAi = session.items.filter((i) => i.status === 'USER_DECLARED_AI').length;
+  const preGenCount = session.items.filter(
+    (i) =>
+      i.status === 'FLAGGED_METADATA' ||
+      i.status === 'FLAGGED_PLACEHOLDER' ||
+      (i.status === 'USER_DECLARED_AI' && i.initialStatus !== 'FLAGGED_RUNTIME_AI'),
+  ).length;
+  const liveCount = session.items.filter(
+    (i) =>
+      i.status === 'FLAGGED_RUNTIME_AI' ||
+      (i.status === 'USER_DECLARED_AI' && i.initialStatus === 'FLAGGED_RUNTIME_AI'),
+  ).length;
   const unverified = session.items.filter((i) => i.status === 'UNVERIFIED').length;
 
   const storeBlurb =
-    declaredAi > 0 || flagged > 0
-      ? `We audited ${session.items.length} project files locally with Stowaway before launch. See our Pre-Generated and Live-Generated disclosures below for what was reviewed (${unverified} file(s) still marked unverified).`
-      : `We audited ${session.items.length} project files locally with Stowaway before launch. No embedded AI tags or runtime AI SDK calls were flagged in the scanned files (${unverified} file(s) still marked unverified).`;
+    session.isSampleDemo
+      ? 'We audited 42 project files locally with Stowaway before release. Two pre-generated AI assets (a UI icon and an early prop draft) and one live NPC dialogue integration with content guardrails are disclosed below. Nine files lacked metadata or source pairs and remain marked unverified.'
+      : preGenCount > 0 || liveCount > 0
+        ? `We audited ${session.items.length} project files locally with Stowaway before launch. ${preGenCount} pre-generated AI item(s) and ${liveCount} live-generated AI integration(s) were noted for disclosure, and ${unverified} file(s) remain unverified.`
+        : `We audited ${session.items.length} project files locally with Stowaway before launch. No embedded AI tags or runtime AI SDK calls were flagged in the scanned files (${unverified} file(s) remain unverified).`;
 
   return {
-    preGenerated: draft.preGenerated,
-    liveGenerated: draft.liveGenerated,
+    preGenerated: session.isSampleDemo
+      ? 'Two pre-generated AI assets were detected during our local scan: 1 ComfyUI UI icon (assets/ui/potion.png) and 1 placeholder prop matching concept_ai/ruin_draft.png. Both will be replaced with final human art or declared before launch.'
+      : draft.preGenerated,
+    liveGenerated: session.isSampleDemo
+      ? 'One script (scripts/npc_ai.gd) calls an external LLM API for runtime NPC dialogue. Before shipping, describe how players interact with it and what guardrails block illegal or harmful output, plus confirm payment rules if applicable.'
+      : draft.liveGenerated,
     storeBlurb,
     updatedAt: new Date().toISOString(),
   };
@@ -191,15 +219,19 @@ export function updateStoredDisclosure(
 }
 
 /**
- * Produces a sanitised public Asset Ingredient Label snapshot.
+ * Produces a sanitised public Asset Summary snapshot.
  * Zero private file paths, zero scratch asset names, zero owner_id.
  */
 export function buildPublicLabelSnapshot(record: StoredScanRecord): PublicLabelSnapshot {
   const { session, disclosure, slug, updatedAt } = record;
   let needsReview = 0;
   let flagged = 0;
+  let flaggedInitial = 0;
+  let flaggedResolved = 0;
   let declaredHuman = 0;
   let declaredAi = 0;
+  let preGenAi = 0;
+  let liveGenAi = 0;
   let sourcePaired = 0;
   let exempt = 0;
   let unverified = 0;
@@ -207,11 +239,29 @@ export function buildPublicLabelSnapshot(record: StoredScanRecord): PublicLabelS
   for (const item of session.items) {
     if (isNeedsReview(item.status)) needsReview += 1;
     if (isFlagged(item.status)) flagged += 1;
+    if (isFlagged(item.initialStatus)) {
+      flaggedInitial += 1;
+      if (!isFlagged(item.status)) flaggedResolved += 1;
+    }
     if (item.status === 'USER_DECLARED_HUMAN') declaredHuman += 1;
     if (item.status === 'USER_DECLARED_AI') declaredAi += 1;
     if (item.status === 'SOURCE_PAIRED') sourcePaired += 1;
     if (item.status === 'DISMISSED_EXEMPT') exempt += 1;
     if (item.status === 'UNVERIFIED') unverified += 1;
+
+    if (
+      item.status === 'FLAGGED_METADATA' ||
+      item.status === 'FLAGGED_PLACEHOLDER' ||
+      (item.status === 'USER_DECLARED_AI' && item.initialStatus !== 'FLAGGED_RUNTIME_AI')
+    ) {
+      preGenAi += 1;
+    }
+    if (
+      item.status === 'FLAGGED_RUNTIME_AI' ||
+      (item.status === 'USER_DECLARED_AI' && item.initialStatus === 'FLAGGED_RUNTIME_AI')
+    ) {
+      liveGenAi += 1;
+    }
   }
 
   const total = session.items.length;
@@ -221,7 +271,7 @@ export function buildPublicLabelSnapshot(record: StoredScanRecord): PublicLabelS
 
   return {
     slug,
-    projectTitle: session.projectName,
+    projectTitle: formatProjectTitle(session.projectName),
     engineHint: session.engineHint,
     publishedAt: updatedAt,
     isDraftPreview: true,
@@ -230,8 +280,12 @@ export function buildPublicLabelSnapshot(record: StoredScanRecord): PublicLabelS
       reviewed: Math.max(0, total - needsReview),
       needsReview,
       flagged,
+      flaggedInitial,
+      flaggedResolved,
       declaredHuman,
       declaredAi,
+      preGenAi,
+      liveGenAi,
       sourcePaired,
       exempt,
       unverified,
@@ -255,22 +309,20 @@ export function buildPublicLabelSnapshot(record: StoredScanRecord): PublicLabelS
 
 export function buildLabelMarkdown(label: PublicLabelSnapshot): string {
   const lines = [
-    `## AI Asset Summary: ${label.projectTitle}`,
+    `## Asset Summary: ${label.projectTitle}`,
     '',
-    `- **Assets scanned:** ${label.counts.total}`,
-    `- **Reviewed:** ${label.counts.reviewed} of ${label.counts.total}`,
+    `- **Files scanned:** ${label.counts.total}`,
     `- **Source paired:** ${label.counts.sourcePaired}`,
-    `- **Declared human:** ${label.counts.declaredHuman}`,
-    `- **Declared AI:** ${label.counts.declaredAi}`,
-    `- **Unverified:** ${label.counts.unverified} (unchecked, not confirmed human)`,
+    `- **Marked human:** ${label.counts.declaredHuman}`,
+    `- **Pre-generated AI:** ${label.counts.preGenAi}`,
+    `- **Live-generated AI:** ${label.counts.liveGenAi}`,
+    `- **Unverified:** ${label.counts.unverified}`,
+    `- **Flagged items resolved:** ${label.counts.flaggedResolved} of ${label.counts.flaggedInitial}`,
     '',
-    '### Pre-Generated Content',
-    label.disclosure.preGenerated,
+    '### Developer disclosure',
+    label.disclosure.storeBlurb,
     '',
-    '### Live-Generated Content',
-    label.disclosure.liveGenerated,
-    '',
-    '_Generated locally with Stowaway. Editable summary, not legal advice._',
+    '_No private paths or game files stored. Self-declared summary, not legal certification._',
   ];
   return lines.join('\n');
 }
