@@ -22,6 +22,7 @@ import {
   scanLocalFolderSession,
 } from '../lib/scan-session.ts';
 import { saveScanSession } from '../lib/scan-store.ts';
+import ThemeToggle from './ThemeToggle.tsx';
 
 interface DirHandleEntry {
   kind: 'file' | 'directory';
@@ -162,13 +163,14 @@ export default function LandingClient() {
             <span>Stowaway</span>
           </Link>
 
-          <nav className="flex items-center gap-6">
+          <nav className="flex items-center gap-4">
             <a
               href="#how-it-works"
               className="text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--text-secondary)]"
             >
               How it works
             </a>
+            <ThemeToggle />
             <Link
               href="/sign-in"
               className="rounded-md border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors hover:bg-neutral-50"

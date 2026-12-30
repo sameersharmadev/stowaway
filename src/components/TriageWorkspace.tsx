@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { exportLockfileJson } from '../lib/scan-session.ts';
 import type { DisclosureState } from '../lib/scan-store.ts';
+import ThemeToggle from './ThemeToggle.tsx';
 import {
   getStatusLabel,
   isFlagged,
@@ -686,6 +687,7 @@ export default function TriageWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <button
               type="button"
               onClick={handleExportLockfile}

@@ -9,6 +9,7 @@ import {
   loadOrCreateScanRecord,
   type PublicLabelSnapshot,
 } from '../../../lib/scan-store.ts';
+import ThemeToggle from '../../../components/ThemeToggle.tsx';
 
 function formatEngine(hint: 'godot' | 'unity' | 'other'): string {
   if (hint === 'godot') return 'Godot 4';
@@ -156,14 +157,17 @@ export default function PublicLabelPage() {
             <span>Stowaway</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={() => void handleCopyLink()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[#e2e2dd] bg-white px-3 text-[12px] font-medium text-[#141413] transition-colors hover:bg-[#f7f7f5]"
-          >
-            {copiedLink ? <Check className="h-3.5 w-3.5 text-[#0f766e]" /> : <Copy className="h-3.5 w-3.5 text-[#73736d]" />}
-            {copiedLink ? 'Link copied' : 'Copy share link'}
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => void handleCopyLink()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[#e2e2dd] bg-white px-3 text-[12px] font-medium text-[#141413] transition-colors hover:bg-[#f7f7f5]"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-[#0f766e]" /> : <Copy className="h-3.5 w-3.5 text-[#73736d]" />}
+              {copiedLink ? 'Link copied' : 'Copy share link'}
+            </button>
+          </div>
         </div>
       </header>
 

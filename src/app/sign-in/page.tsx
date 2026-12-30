@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Folder, Scan } from 'lucide-react';
 import { listSavedScans, type StoredScanRecord } from '../../lib/scan-store.ts';
+import ThemeToggle from '../../components/ThemeToggle.tsx';
 
 export default function SignInPage() {
   const [email, setEmail] = useState('');
@@ -30,12 +31,15 @@ export default function SignInPage() {
             <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
             <span>Stowaway</span>
           </Link>
-          <Link
-            href="/"
-            className="text-[13px] font-medium text-[var(--accent-teal)] hover:text-[var(--accent-teal-dark)]"
-          >
-            Back to scanner
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link
+              href="/"
+              className="text-[13px] font-medium text-[var(--accent-teal)] hover:text-[var(--accent-teal-dark)]"
+            >
+              Back to scanner
+            </Link>
+          </div>
         </div>
       </header>
 

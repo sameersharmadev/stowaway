@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --bg-canvas: #f7f7f5;
   --bg-surface: #ffffff;
   --bg-dropzone: #f1f1ee;
@@ -13,6 +14,36 @@
   --border-strong: #d4d4ce;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-canvas: #111110;
+    --bg-surface: #191917;
+    --bg-dropzone: #232320;
+    --text-primary: #ededeb;
+    --text-secondary: #b5b5ae;
+    --text-muted: #8b8b84;
+    --accent-teal: #2dd4bf;
+    --accent-teal-dark: #14b8a6;
+    --border-subtle: #2b2b28;
+    --border-strong: #3b3b37;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #111110;
+  --bg-surface: #191917;
+  --bg-dropzone: #232320;
+  --text-primary: #ededeb;
+  --text-secondary: #b5b5ae;
+  --text-muted: #8b8b84;
+  --accent-teal: #2dd4bf;
+  --accent-teal-dark: #14b8a6;
+  --border-subtle: #2b2b28;
+  --border-strong: #3b3b37;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -22,4 +53,127 @@ body {
   color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+}
+
+/* Harmonize explicit light utility surfaces when dark mode is active */
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .bg-\[\#ffffff\] {
+  background-color: #191917 !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#f7f7f5\],
+:root[data-theme="dark"] .bg-\[\#fbfbfa\],
+:root[data-theme="dark"] .bg-\[\#fafaf8\],
+:root[data-theme="dark"] .bg-\[\#f9f9f6\] {
+  background-color: #151513 !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#f1f1ee\],
+:root[data-theme="dark"] .bg-\[\#f4f4f1\],
+:root[data-theme="dark"] .bg-\[\#ecece8\] {
+  background-color: #232320 !important;
+}
+
+:root[data-theme="dark"] .border-\[\#e2e2dd\] {
+  border-color: #2b2b28 !important;
+}
+
+:root[data-theme="dark"] .divide-\[\#e2e2dd\] > :not(:first-child) {
+  border-color: #2b2b28 !important;
+}
+
+:root[data-theme="dark"] .text-\[\#141413\],
+:root[data-theme="dark"] .text-\[\#111111\],
+:root[data-theme="dark"] .text-\[\#262626\] {
+  color: #ededeb !important;
+}
+
+:root[data-theme="dark"] .text-\[\#52524e\],
+:root[data-theme="dark"] .text-\[\#525252\] {
+  color: #b5b5ae !important;
+}
+
+:root[data-theme="dark"] .text-\[\#73736d\],
+:root[data-theme="dark"] .text-\[\#737373\] {
+  color: #8b8b84 !important;
+}
+
+:root[data-theme="dark"] .text-\[\#0f766e\] {
+  color: #2dd4bf !important;
+}
+
+:root[data-theme="dark"] .hover\:bg-neutral-50:hover,
+:root[data-theme="dark"] .hover\:bg-\[\#f7f7f5\]:hover,
+:root[data-theme="dark"] .hover\:bg-\[\#fafaf8\]:hover,
+:root[data-theme="dark"] .hover\:bg-\[\#f1f1ee\]:hover,
+:root[data-theme="dark"] .hover\:bg-\[\#f4f4f1\]:hover {
+  background-color: #282825 !important;
+}
+
+/* Invert primary graphite buttons in dark mode for crisp contrast */
+:root[data-theme="dark"] .bg-\[\#141413\],
+:root[data-theme="dark"] .bg-\[\#181818\] {
+  background-color: #ededeb !important;
+  color: #141413 !important;
+}
+
+:root[data-theme="dark"] .hover\:bg-\[\#2a2a28\]:hover,
+:root[data-theme="dark"] .hover\:bg-\[\#2a2a2a\]:hover,
+:root[data-theme="dark"] .hover\:bg-\[\#2b2b2b\]:hover {
+  background-color: #d6d6d0 !important;
+}
+
+/* Soft tinted pills in dark mode */
+:root[data-theme="dark"] .bg-\[\#fee2e2\] {
+  background-color: rgba(220, 38, 38, 0.18) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#ffedd5\] {
+  background-color: rgba(234, 88, 12, 0.18) !important;
+  color: #fdba74 !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#e6f4f3\] {
+  background-color: rgba(20, 184, 166, 0.16) !important;
+  color: #5eead4 !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#fef3c7\],
+:root[data-theme="dark"] .bg-amber-50 {
+  background-color: rgba(217, 119, 6, 0.16) !important;
+  color: #fcd34d !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#dcfce7\] {
+  background-color: rgba(22, 163, 74, 0.18) !important;
+  color: #86efac !important;
+}
+
+:root[data-theme="dark"] .border-amber-200 {
+  border-color: rgba(217, 119, 6, 0.35) !important;
+}
+
+:root[data-theme="dark"] .text-\[\#b91c1c\] {
+  color: #f87171 !important;
+}
+
+:root[data-theme="dark"] .text-\[\#9a3412\],
+:root[data-theme="dark"] .text-\[\#92400e\],
+:root[data-theme="dark"] .text-\[\#a16207\],
+:root[data-theme="dark"] .text-amber-900 {
+  color: #fdba74 !important;
+}
+
+:root[data-theme="dark"] .text-\[\#166534\] {
+  color: #86efac !important;
+}
+
+:root[data-theme="dark"] .bg-red-50 {
+  background-color: rgba(220, 38, 38, 0.14) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="dark"] .border-red-200 {
+  border-color: rgba(220, 38, 38, 0.35) !important;
 }

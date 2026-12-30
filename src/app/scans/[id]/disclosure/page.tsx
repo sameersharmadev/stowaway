@@ -22,6 +22,7 @@ import {
   type StoredScanRecord,
 } from '../../../../lib/scan-store.ts';
 import { isFlagged } from '../../../../lib/types.ts';
+import ThemeToggle from '../../../../components/ThemeToggle.tsx';
 
 export default function DisclosureDraftPage() {
   const params = useParams<{ id: string }>();
@@ -203,6 +204,7 @@ export default function DisclosureDraftPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <ThemeToggle />
             <Link
               href={`/scans/${record.id}`}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-white px-3 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-neutral-50"
