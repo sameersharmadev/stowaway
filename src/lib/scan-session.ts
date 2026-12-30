@@ -3,6 +3,7 @@ import {
   formatShortHash,
   type AssetKind,
   type AssetStatus,
+  type FindingEvidence,
   type ScanItem,
   type ScanSession,
 } from './types.ts';
@@ -81,6 +82,14 @@ function buildSamplePng(chunks: Uint8Array[], includeIend = true): Blob {
   return new Blob(parts as BlobPart[], { type: 'image/png' });
 }
 
+function prettyJsonIfPossible(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+}
+
 function makeStaticItem(
   id: string,
   relativePath: string,
@@ -88,7 +97,10 @@ function makeStaticItem(
   finding: string,
   status: AssetStatus,
   hashHex: string | null,
-  pairedSourcePath?: string,
+  options?: {
+    pairedSourcePath?: string;
+    evidence?: FindingEvidence[];
+  },
 ): ScanItem {
   return {
     id,
@@ -99,7 +111,8 @@ function makeStaticItem(
     initialStatus: status,
     sha256: hashHex,
     shortHash: formatShortHash(hashHex),
-    pairedSourcePath: pairedSourcePath ?? null,
+    pairedSourcePath: options?.pairedSourcePath ?? null,
+    evidence: options?.evidence ?? [],
     isSample: true,
   };
 }
@@ -110,12 +123,21 @@ function makeStaticItem(
  */
 export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
   const comfyJson = JSON.stringify({
-    '3': { class_type: 'KSampler', inputs: { seed: 4219, steps: 20 } },
+    '3': { class_type: 'KSampler', inputs: { seed: 4219, steps: 20, cfg: 7 } },
     '4': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'sd_xl_base.safetensors' } },
   });
   const potionBlob = buildSamplePng([makeTextChunk('prompt', comfyJson)]);
   const potionMeta = await readPngMetadata(potionBlob);
   const potionHash = (await computeSha256(potionBlob)) ?? 'a3f90123456789abcdef0123456782d4';
+
+  const potionEvidence: FindingEvidence[] = potionMeta.textChunks.map((chunk) => ({
+    kind: 'metadata',
+    label: `PNG ${chunk.type} / ${chunk.keyword}`,
+    location: 'Embedded metadata chunk',
+    snippet: prettyJsonIfPossible(chunk.text),
+    detail:
+      'Parsed directly from the PNG header in your browser. This chunk embeds a ComfyUI generation workflow.',
+  }));
 
   const potionFinding =
     potionMeta.aiHints.length > 0
@@ -131,6 +153,7 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       potionFinding,
       potionMeta.aiHints.length > 0 ? 'FLAGGED_METADATA' : 'UNVERIFIED',
       potionHash,
+      { evidence: potionEvidence },
     ),
     makeStaticItem(
       'sample-ruin',
@@ -139,6 +162,18 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       'Matches concept_ai/ruin_draft.png (d=2)',
       'FLAGGED_PLACEHOLDER',
       null,
+      {
+        evidence: [
+          {
+            kind: 'placeholder',
+            label: 'Perceptual hash match (Hamming distance 2 of 64)',
+            compareFrom: 'assets/env/ruin.png',
+            compareTo: 'concept_ai/ruin_draft.png',
+            detail:
+              'This shipped image looks nearly identical to a draft inside your scratch folder. Replace it with final art or mark it as AI-generated.',
+          },
+        ],
+      },
     ),
     makeStaticItem(
       'sample-npc-ai',
@@ -147,6 +182,25 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       'Imports OpenAI SDK (runtime)',
       'FLAGGED_RUNTIME_AI',
       'd92a00000000000000000000000040fe',
+      {
+        evidence: [
+          {
+            kind: 'code',
+            label: 'Runtime generative AI endpoint',
+            location: 'Line 4',
+            snippet: [
+              '1 | extends Node',
+              '2 | ',
+              '3 | const NPC_MODEL := "gpt-4o-mini"',
+              '4 | const OPENAI_URL := "https://api.openai.com/v1/chat/completions"',
+              '5 | ',
+              '6 | func ask_npc(prompt: String) -> void:',
+            ].join('\n'),
+            detail:
+              'If this script ships in your build, Steam asks you to declare Live-Generated Content and describe your guardrails against illegal output.',
+          },
+        ],
+      },
     ),
     // Changed vs lockfile (2)
     makeStaticItem(
@@ -156,6 +210,18 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       'Hash modified vs lockfile',
       'LOCK_CHANGED',
       'e84c0000000000000000000000005f3a',
+      {
+        evidence: [
+          {
+            kind: 'lockfile',
+            label: 'File hash changed since stowaway-lock.json',
+            compareFrom: '91bc…20ae',
+            compareTo: 'e84c…5f3a',
+            detail:
+              'The contents of this file changed after your last review. Confirm who updated it and re-export your lockfile.',
+          },
+        ],
+      },
     ),
     makeStaticItem(
       'sample-theme',
@@ -164,6 +230,18 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       'New file since stowaway-lock.json',
       'LOCK_CHANGED',
       'c11b0000000000000000000000009a04',
+      {
+        evidence: [
+          {
+            kind: 'lockfile',
+            label: 'Not present in previous stowaway-lock.json',
+            compareFrom: 'Missing',
+            compareTo: 'c11b…9a04',
+            detail:
+              'This audio file was added after your saved baseline. Mark its origin so it is tracked on future scans.',
+          },
+        ],
+      },
     ),
     // Paired sample shown near top of table (total paired: 24)
     makeStaticItem(
@@ -173,7 +251,19 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       'Paired: src/hero/idle.aseprite',
       'SOURCE_PAIRED',
       '44c20000000000000000000000007a1b',
-      'src/hero/idle.aseprite',
+      {
+        pairedSourcePath: 'src/hero/idle.aseprite',
+        evidence: [
+          {
+            kind: 'source_pair',
+            label: 'Editable authoring file found',
+            compareFrom: 'assets/hero/idle.png',
+            compareTo: 'src/hero/idle.aseprite',
+            detail:
+              'Matched by basename in your project tree. A paired source file helps confirm provenance, though you can still override if needed.',
+          },
+        ],
+      },
     ),
     // Unverified (9)
     makeStaticItem(
@@ -183,6 +273,16 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
       'No tag or source file',
       'UNVERIFIED',
       '9f18000000000000000000000000c6e1',
+      {
+        evidence: [
+          {
+            kind: 'info',
+            label: 'Nothing flagged, nothing paired',
+            detail:
+              'No PNG AI chunks, C2PA credentials, or matching .aseprite/.kra/.psd/.blend source file were found. Unverified means unchecked, not confirmed human.',
+          },
+        ],
+      },
     ),
     ...[
       'assets/props/barrel.png',
@@ -205,6 +305,23 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
             : 'No tag or source file',
         'UNVERIFIED',
         `7a${idx}e000000000000000000000000${idx}b1c`,
+        {
+          evidence: [
+            {
+              kind: path.endsWith('.webp') || path.endsWith('.jpg') ? 'warning' : 'info',
+              label: path.endsWith('.webp')
+                ? 'Limited metadata in WebP export'
+                : path.endsWith('.jpg')
+                  ? 'Metadata stripped or missing in JPEG'
+                  : 'No tag or paired source file',
+              detail: path.endsWith('.webp')
+                ? 'Re-saving to WebP often strips PNG text chunks and C2PA manifests. Confirm the asset origin manually.'
+                : path.endsWith('.jpg')
+                  ? 'JPEGs lose PNG metadata on export. Check whether an editable source file exists.'
+                  : 'No embedded AI metadata or matching authoring file was found. Confirm its origin below.',
+            },
+          ],
+        },
       ),
     ),
     // Remaining Paired (23 more -> 24 total)
@@ -246,7 +363,18 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
         `Paired: ${src}`,
         'SOURCE_PAIRED',
         `5b${idx.toString(16).padStart(2, '0')}000000000000000000000000${idx.toString(16).padStart(2, '0')}9d`,
-        src,
+        {
+          pairedSourcePath: src,
+          evidence: [
+            {
+              kind: 'source_pair',
+              label: 'Editable authoring file found',
+              compareFrom: path,
+              compareTo: src,
+              detail: 'Matched automatically inside your project folder.',
+            },
+          ],
+        },
       ),
     ),
     // Extra 4 non-flagged checked items so Total = 42 (3 + 2 + 9 + 24 + 4)
@@ -263,6 +391,15 @@ export async function buildSampleHollowRuinsSession(): Promise<ScanSession> {
         finding,
         status as AssetStatus,
         `3c${idx}f000000000000000000000000${idx}e2a`,
+        {
+          evidence: [
+            {
+              kind: 'info',
+              label: 'Reviewed clean',
+              detail: 'No generative AI SDK imports or API endpoints were matched in this script.',
+            },
+          ],
+        },
       ),
     ),
   ];
@@ -319,6 +456,39 @@ export async function scanLocalFolderSession(
       const [meta, sha256] = await Promise.all([readPngMetadata(entry.file), computeSha256(entry.file)]);
       warnings.push(...meta.warnings.map((w) => `${rel}: ${w}`));
 
+      const evidence: FindingEvidence[] = [];
+      for (const chunk of meta.textChunks) {
+        evidence.push({
+          kind: 'metadata',
+          label: `PNG ${chunk.type} / ${chunk.keyword}`,
+          location: chunk.languageTag ? `Language: ${chunk.languageTag}` : 'Embedded text chunk',
+          snippet: prettyJsonIfPossible(chunk.text).slice(0, 4000),
+        });
+      }
+      if (meta.hasCabx) {
+        evidence.push({
+          kind: 'metadata',
+          label: 'C2PA / JUMBF caBX chunk detected',
+          location: `${meta.cabxByteLength} bytes`,
+          detail:
+            'A C2PA container is present. Full cryptographic signature verification requires the @contentauth/c2pa-web module.',
+        });
+      }
+      for (const warn of meta.warnings) {
+        evidence.push({
+          kind: 'warning',
+          label: 'PNG parse warning',
+          detail: warn,
+        });
+      }
+      if (evidence.length === 0) {
+        evidence.push({
+          kind: 'info',
+          label: 'No embedded PNG text chunks or caBX container found',
+          detail: 'Unverified means no tag was found, not that the asset is confirmed human-made.',
+        });
+      }
+
       if (meta.aiHints.length > 0) {
         items.push({
           id: `local-${i}`,
@@ -330,6 +500,7 @@ export async function scanLocalFolderSession(
           sha256,
           shortHash: formatShortHash(sha256),
           warnings: meta.warnings,
+          evidence,
         });
       } else {
         items.push({
@@ -342,6 +513,7 @@ export async function scanLocalFolderSession(
           sha256,
           shortHash: formatShortHash(sha256),
           warnings: meta.warnings,
+          evidence,
         });
       }
     } else if (lower.endsWith('.webp')) {
@@ -356,6 +528,13 @@ export async function scanLocalFolderSession(
         initialStatus: 'UNVERIFIED',
         sha256,
         shortHash: formatShortHash(sha256),
+        evidence: [
+          {
+            kind: 'warning',
+            label: 'WebP metadata not inspected yet',
+            detail: 'Connect the exifr module to inspect EXIF/XMP tags inside WebP exports.',
+          },
+        ],
       });
     } else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
       strippedJpg += 1;
@@ -369,6 +548,13 @@ export async function scanLocalFolderSession(
         initialStatus: 'UNVERIFIED',
         sha256,
         shortHash: formatShortHash(sha256),
+        evidence: [
+          {
+            kind: 'warning',
+            label: 'JPEG metadata not inspected yet',
+            detail: 'Connect the exifr module to check IPTC trainedAlgorithmicMedia tags.',
+          },
+        ],
       });
     } else if (/\.(ogg|wav|mp3|flac)$/.test(lower)) {
       audio += 1;
@@ -382,6 +568,13 @@ export async function scanLocalFolderSession(
         initialStatus: 'UNVERIFIED',
         sha256,
         shortHash: formatShortHash(sha256),
+        evidence: [
+          {
+            kind: 'warning',
+            label: 'Audio metadata not inspected yet',
+            detail: 'Connect music-metadata (parseBlob) to read embedded audio tags locally.',
+          },
+        ],
       });
     } else if (/\.(gd|cs|ts|js|py|cpp|h)$/.test(lower)) {
       code += 1;
@@ -395,6 +588,13 @@ export async function scanLocalFolderSession(
         initialStatus: 'UNVERIFIED',
         sha256,
         shortHash: formatShortHash(sha256),
+        evidence: [
+          {
+            kind: 'warning',
+            label: 'Source code not scanned yet',
+            detail: 'Connect the runtime AI code module to check for live LLM/TTS SDK imports.',
+          },
+        ],
       });
     } else if (lower.endsWith('.zip')) {
       warnings.push(`${rel}: ZIP extraction pending bounded fflate reader`);
@@ -407,6 +607,13 @@ export async function scanLocalFolderSession(
         initialStatus: 'UNVERIFIED',
         sha256: null,
         shortHash: '-',
+        evidence: [
+          {
+            kind: 'warning',
+            label: 'Archive contents not extracted',
+            detail: 'Connect the bounded fflate reader (>= 0.8.4) to inspect files inside .zip archives.',
+          },
+        ],
       });
     }
   }

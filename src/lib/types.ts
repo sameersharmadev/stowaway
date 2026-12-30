@@ -14,6 +14,25 @@ export type DeclaredOrigin = 'human' | 'ai-gen' | 'ai-edited' | 'third-party' | 
 
 export type AssetKind = 'image' | 'audio' | 'code' | 'model' | 'other';
 
+export type EvidenceKind =
+  | 'metadata'
+  | 'code'
+  | 'placeholder'
+  | 'lockfile'
+  | 'source_pair'
+  | 'warning'
+  | 'info';
+
+export interface FindingEvidence {
+  kind: EvidenceKind;
+  label: string;
+  location?: string;
+  snippet?: string;
+  detail?: string;
+  compareFrom?: string;
+  compareTo?: string;
+}
+
 export interface ScanItem {
   id: string;
   relativePath: string;
@@ -27,6 +46,7 @@ export interface ScanItem {
   declaredOrigin?: DeclaredOrigin | null;
   overrideNote?: string;
   warnings?: string[];
+  evidence?: FindingEvidence[];
   isSample?: boolean;
 }
 

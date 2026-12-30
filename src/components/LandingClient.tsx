@@ -1,23 +1,15 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  FileDiff,
-  FileText,
-  Folder,
-  FolderPlus,
-  Lock,
-  Play,
-  Scan,
-  X,
-} from 'lucide-react';
-import TriageWorkspace from './TriageWorkspace.tsx';
+import { FileDiff, FileText, Folder, FolderPlus, Lock, Play, Scan } from 'lucide-react';
 import {
   buildSampleHollowRuinsSession,
   isIgnoredPath,
   scanLocalFolderSession,
 } from '../lib/scan-session.ts';
-import type { AssetStatus, DeclaredOrigin, ScanSession } from '../lib/types.ts';
+import { saveScanSession } from '../lib/scan-store.ts';
 
 interface DirHandleEntry {
   kind: 'file' | 'directory';
@@ -47,25 +39,24 @@ async function collectFromDirectoryHandle(
 }
 
 export default function LandingClient() {
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const [session, setSession] = useState<ScanSession | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [showSignInModal, setShowSignInModal] = useState(false);
 
   const handleTrySample = useCallback(async () => {
     setErrorMessage(null);
     setIsScanning(true);
     try {
       const sampleSession = await buildSampleHollowRuinsSession();
-      setSession(sampleSession);
+      const record = saveScanSession(sampleSession, 'hollow-ruins');
+      router.push(`/scans/${record.id}`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to load sample project.');
-    } finally {
       setIsScanning(false);
     }
-  }, []);
+  }, [router]);
 
   const runFolderScan = useCallback(
     async (projectName: string, entries: Array<{ relativePath: string; file: Blob }>) => {
@@ -73,14 +64,14 @@ export default function LandingClient() {
       setIsScanning(true);
       try {
         const result = await scanLocalFolderSession(projectName, entries);
-        setSession(result);
+        const record = saveScanSession(result);
+        router.push(`/scans/${record.id}`);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Unable to scan selected files.');
-      } finally {
         setIsScanning(false);
       }
     },
-    [],
+    [router],
   );
 
   const handleSelectFolder = useCallback(async () => {
@@ -139,33 +130,6 @@ export default function LandingClient() {
     [runFolderScan],
   );
 
-  const handleUpdateItem = useCallback(
-    (itemId: string, status: AssetStatus, declaredOrigin: DeclaredOrigin | null, note: string) => {
-      setSession((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          items: prev.items.map((item) =>
-            item.id === itemId
-              ? { ...item, status, declaredOrigin, overrideNote: note }
-              : item,
-          ),
-        };
-      });
-    },
-    [],
-  );
-
-  if (session) {
-    return (
-      <TriageWorkspace
-        session={session}
-        onUpdateItem={handleUpdateItem}
-        onBackHome={() => setSession(null)}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Hidden webkitdirectory fallback input */}
@@ -181,10 +145,10 @@ export default function LandingClient() {
       {/* Top Navigation */}
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-          <a href="#" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
+          <Link href="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
             <Scan className="h-[18px] w-[18px] text-[var(--accent-teal)]" strokeWidth={2.2} />
             <span>Stowaway</span>
-          </a>
+          </Link>
 
           <nav className="flex items-center gap-6">
             <a
@@ -193,13 +157,12 @@ export default function LandingClient() {
             >
               How it works
             </a>
-            <button
-              type="button"
-              onClick={() => setShowSignInModal(true)}
+            <Link
+              href="/sign-in"
               className="rounded-md border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors hover:bg-neutral-50"
             >
               Sign in
-            </button>
+            </Link>
           </nav>
         </div>
       </header>
@@ -351,41 +314,6 @@ export default function LandingClient() {
           </div>
         </section>
       </main>
-
-      {/* Sign in info modal */}
-      {showSignInModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-[1px]"
-          onClick={() => setShowSignInModal(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-xl border border-[var(--border-subtle)] bg-white p-6 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold">Sign in coming soon</h3>
-              <button
-                type="button"
-                onClick={() => setShowSignInModal(false)}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-neutral-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mt-2.5 text-[13.5px] leading-[1.55] text-[var(--text-secondary)]">
-              Local scanning works without an account. Sign in with AWS Amplify Gen 3 managed
-              Better Auth will let you save scan digests and publish Asset Ingredient Labels.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowSignInModal(false)}
-              className="mt-5 w-full rounded-lg bg-[#181818] py-2 text-[13.5px] font-medium text-white hover:bg-[#2a2a2a]"
-            >
-              Continue locally
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

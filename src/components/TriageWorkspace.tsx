@@ -1,22 +1,30 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
   Download,
+  FileAudio,
   FileCode2,
   FileImage,
-  FileAudio,
   FileText,
+  Folder,
+  FolderOpen,
+  FolderTree,
+  GitCompareArrows,
+  Info,
+  Link2,
+  List,
   Scan,
   Search,
-  X,
-  Check,
-  Copy,
 } from 'lucide-react';
-import {
-  buildDisclosureDraft,
-  exportLockfileJson,
-} from '../lib/scan-session.ts';
+import { exportLockfileJson } from '../lib/scan-session.ts';
 import {
   getStatusLabel,
   isFlagged,
@@ -24,14 +32,103 @@ import {
   type AssetKind,
   type AssetStatus,
   type DeclaredOrigin,
+  type FindingEvidence,
   type ScanItem,
   type ScanSession,
 } from '../lib/types.ts';
 
 type FilterTab = 'needs-review' | 'flagged' | 'unverified' | 'changed' | 'paired' | 'all';
+type ViewMode = 'list' | 'tree';
+
+interface TreeFolderNode {
+  path: string;
+  name: string;
+  folders: TreeFolderNode[];
+  files: ScanItem[];
+  totalCount: number;
+  flaggedCount: number;
+  needsReviewCount: number;
+}
+
+function buildFileTree(items: ScanItem[]): TreeFolderNode {
+  interface MutableNode {
+    path: string;
+    name: string;
+    folderMap: Map<string, MutableNode>;
+    files: ScanItem[];
+  }
+
+  const root: MutableNode = {
+    path: '',
+    name: '',
+    folderMap: new Map(),
+    files: [],
+  };
+
+  for (const item of items) {
+    const parts = item.relativePath.split('/').filter(Boolean);
+    let current = root;
+    let builtPath = '';
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      const part = parts[i];
+      builtPath = builtPath ? `${builtPath}/${part}` : part;
+      let next = current.folderMap.get(part);
+      if (!next) {
+        next = { path: builtPath, name: part, folderMap: new Map(), files: [] };
+        current.folderMap.set(part, next);
+      }
+      current = next;
+    }
+    current.files.push(item);
+  }
+
+  function finalize(node: MutableNode): TreeFolderNode {
+    const folders = Array.from(node.folderMap.values())
+      .map(finalize)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const files = [...node.files].sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+
+    let totalCount = files.length;
+    let flaggedCount = files.filter((f) => isFlagged(f.status)).length;
+    let needsReviewCount = files.filter((f) => isNeedsReview(f.status)).length;
+
+    for (const child of folders) {
+      totalCount += child.totalCount;
+      flaggedCount += child.flaggedCount;
+      needsReviewCount += child.needsReviewCount;
+    }
+
+    return {
+      path: node.path,
+      name: node.name,
+      folders,
+      files,
+      totalCount,
+      flaggedCount,
+      needsReviewCount,
+    };
+  }
+
+  return finalize(root);
+}
+
+function collectFolderPaths(node: TreeFolderNode, acc: string[] = []): string[] {
+  for (const child of node.folders) {
+    acc.push(child.path);
+    collectFolderPaths(child, acc);
+  }
+  return acc;
+}
+
+function getFileName(relativePath: string): string {
+  const parts = relativePath.split('/');
+  return parts[parts.length - 1] || relativePath;
+}
 
 interface TriageWorkspaceProps {
   session: ScanSession;
+  scanId?: string;
+  labelSlug?: string;
   onUpdateItem: (itemId: string, status: AssetStatus, declaredOrigin: DeclaredOrigin | null, note: string) => void;
   onBackHome: () => void;
 }
@@ -73,19 +170,264 @@ function StatusPill({ status }: { status: AssetStatus }) {
   );
 }
 
+function EvidenceCard({
+  entry,
+  onCopySnippet,
+  copied,
+}: {
+  entry: FindingEvidence;
+  onCopySnippet: () => void;
+  copied: boolean;
+}) {
+  const toneStyles: Record<FindingEvidence['kind'], { border: string; icon: React.ReactNode }> = {
+    metadata: {
+      border: 'border-[#fecaca] bg-white',
+      icon: <FileImage className="h-3.5 w-3.5 text-[#b91c1c]" />,
+    },
+    code: {
+      border: 'border-[#fecaca] bg-white',
+      icon: <FileCode2 className="h-3.5 w-3.5 text-[#b91c1c]" />,
+    },
+    placeholder: {
+      border: 'border-[#fecaca] bg-white',
+      icon: <GitCompareArrows className="h-3.5 w-3.5 text-[#b91c1c]" />,
+    },
+    lockfile: {
+      border: 'border-[#fed7aa] bg-white',
+      icon: <GitCompareArrows className="h-3.5 w-3.5 text-[#9a3412]" />,
+    },
+    source_pair: {
+      border: 'border-[#99f6e4] bg-white',
+      icon: <Link2 className="h-3.5 w-3.5 text-[#0f766e]" />,
+    },
+    warning: {
+      border: 'border-[#fde68a] bg-[#fffbeb]',
+      icon: <AlertTriangle className="h-3.5 w-3.5 text-[#92400e]" />,
+    },
+    info: {
+      border: 'border-[var(--border-subtle)] bg-white',
+      icon: <Info className="h-3.5 w-3.5 text-[#525252]" />,
+    },
+  };
+
+  const tone = toneStyles[entry.kind];
+
+  return (
+    <div className={`rounded-lg border p-3.5 ${tone.border}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[var(--text-primary)]">
+          {tone.icon}
+          <span>{entry.label}</span>
+          {entry.location && (
+            <span className="rounded bg-[#f1f1ee] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#525252]">
+              {entry.location}
+            </span>
+          )}
+        </div>
+
+        {entry.snippet && (
+          <button
+            type="button"
+            onClick={onCopySnippet}
+            className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-neutral-50"
+          >
+            {copied ? <Check className="h-3 w-3 text-[#0f766e]" /> : <Copy className="h-3 w-3" />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        )}
+      </div>
+
+      {entry.compareFrom && entry.compareTo && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px]">
+          <code className="rounded bg-[#f4f4f1] px-2 py-1 font-mono text-[11.5px] text-[var(--text-primary)]">
+            {entry.compareFrom}
+          </code>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]" />
+          <code
+            className={`rounded px-2 py-1 font-mono text-[11.5px] ${
+              entry.kind === 'placeholder'
+                ? 'bg-[#fee2e2] text-[#991b1b]'
+                : entry.kind === 'lockfile'
+                  ? 'bg-[#ffedd5] text-[#9a3412]'
+                  : 'bg-[#e6f4f3] text-[#0f766e]'
+            }`}
+          >
+            {entry.compareTo}
+          </code>
+        </div>
+      )}
+
+      {entry.snippet && (
+        <pre className="mt-2.5 max-h-52 overflow-auto rounded-md border border-[var(--border-subtle)] bg-[#f7f7f4] p-3 font-mono text-[11.5px] leading-[1.55] text-[#262626]">
+          {entry.snippet}
+        </pre>
+      )}
+
+      {entry.detail && (
+        <p className="mt-2 text-[12px] leading-[1.5] text-[var(--text-secondary)]">
+          {entry.detail}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ExpandedFindingsPanel({
+  item,
+  copiedKey,
+  onCopy,
+  onUpdateItem,
+}: {
+  item: ScanItem;
+  copiedKey: string | null;
+  onCopy: (key: string, text: string) => void;
+  onUpdateItem: (itemId: string, status: AssetStatus, declaredOrigin: DeclaredOrigin | null, note: string) => void;
+}) {
+  const evidenceList: FindingEvidence[] =
+    item.evidence && item.evidence.length > 0
+      ? item.evidence
+      : [
+          {
+            kind: 'info',
+            label: item.finding,
+            detail: 'No additional snippet was recorded for this file.',
+          },
+        ];
+
+  return (
+    <div className="bg-[#f9f9f6] px-5 pb-4 pt-3.5 shadow-[inset_3px_0_0_#147a74]">
+      {/* Metadata header row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+          <span>Findings</span>
+          <span className="rounded-full bg-[#e9e9e4] px-1.5 py-0.5 font-mono text-[10.5px] normal-case text-[#525252]">
+            {evidenceList.length}
+          </span>
+        </div>
+
+        {item.sha256 && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+            <span>SHA-256:</span>
+            <code className="max-w-[200px] truncate rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#404040] ring-1 ring-[var(--border-subtle)] sm:max-w-none">
+              {item.sha256}
+            </code>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy(`hash-${item.id}`, item.sha256!);
+              }}
+              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)] hover:bg-neutral-50"
+            >
+              {copiedKey === `hash-${item.id}` ? (
+                <Check className="h-3 w-3 text-[#0f766e]" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              {copiedKey === `hash-${item.id}` ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Evidence cards */}
+      <div className="mt-2.5 space-y-2.5">
+        {evidenceList.map((entry, idx) => (
+          <EvidenceCard
+            key={`${item.id}-ev-${idx}`}
+            entry={entry}
+            copied={copiedKey === `ev-${item.id}-${idx}`}
+            onCopySnippet={() => {
+              if (entry.snippet) {
+                onCopy(`ev-${item.id}-${idx}`, entry.snippet);
+              }
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Triage action bar */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11.5px] font-medium text-[var(--text-muted)]">Mark as:</span>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateItem(item.id, 'USER_DECLARED_HUMAN', 'human', item.overrideNote ?? '')
+            }
+            className={`rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+              item.status === 'USER_DECLARED_HUMAN'
+                ? 'border-[#16a34a] bg-[#dcfce7] text-[#14532d] ring-1 ring-[#16a34a]'
+                : 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534] hover:bg-[#dcfce7]'
+            }`}
+          >
+            Human-made
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateItem(item.id, 'USER_DECLARED_AI', 'ai-gen', item.overrideNote ?? '')
+            }
+            className={`rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+              item.status === 'USER_DECLARED_AI'
+                ? 'border-[#d97706] bg-[#fef3c7] text-[#78350f] ring-1 ring-[#d97706]'
+                : 'border-[#fde68a] bg-[#fffbeb] text-[#92400e] hover:bg-[#fef3c7]'
+            }`}
+          >
+            AI-generated
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateItem(item.id, 'DISMISSED_EXEMPT', 'exempt', item.overrideNote ?? '')
+            }
+            className={`rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+              item.status === 'DISMISSED_EXEMPT'
+                ? 'border-[#525252] bg-[#e5e7eb] text-[#111827] ring-1 ring-[#525252]'
+                : 'border-[var(--border-strong)] bg-white text-[var(--text-secondary)] hover:bg-neutral-50'
+            }`}
+          >
+            Exempt
+          </button>
+          {item.status !== item.initialStatus && (
+            <button
+              type="button"
+              onClick={() => onUpdateItem(item.id, item.initialStatus, null, '')}
+              className="ml-1 text-[11.5px] font-medium text-[var(--accent-teal)] hover:underline"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <input
+          type="text"
+          value={item.overrideNote ?? ''}
+          onChange={(e) =>
+            onUpdateItem(item.id, item.status, item.declaredOrigin ?? null, e.target.value)
+          }
+          placeholder="Add review note (saved in lockfile)..."
+          className="h-7 w-full rounded border border-[var(--border-subtle)] bg-white px-2.5 text-[12px] text-[var(--text-primary)] placeholder:text-[#9ca3af] focus:border-[var(--accent-teal)] focus:outline-none sm:w-64"
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function TriageWorkspace({
   session,
+  scanId = 'hollow-ruins',
+  labelSlug = 'hollow-ruins',
   onUpdateItem,
   onBackHome,
 }: TriageWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<FilterTab>('needs-review');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(
-    session.items[1]?.id ?? session.items[0]?.id ?? null,
+    session.items[0]?.id ?? null,
   );
-  const [noteDraft, setNoteDraft] = useState('');
-  const [showDisclosureModal, setShowDisclosureModal] = useState(false);
-  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const counts = useMemo(() => {
@@ -150,15 +492,6 @@ export default function TriageWorkspace({
     URL.revokeObjectURL(url);
   };
 
-  const handleSelectRow = (item: ScanItem) => {
-    if (selectedId === item.id) {
-      setSelectedId(null);
-      return;
-    }
-    setSelectedId(item.id);
-    setNoteDraft(item.overrideNote ?? '');
-  };
-
   const handleCopy = async (key: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -169,7 +502,123 @@ export default function TriageWorkspace({
     }
   };
 
-  const draft = useMemo(() => buildDisclosureDraft(session), [session]);
+  const handleToggleRow = (item: ScanItem) => {
+    setSelectedId((prev) => (prev === item.id ? null : item.id));
+  };
+
+  const fileTree = useMemo(() => buildFileTree(filteredItems), [filteredItems]);
+  const allFolderPaths = useMemo(() => collectFolderPaths(fileTree), [fileTree]);
+
+  const toggleFolder = (path: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+      return next;
+    });
+  };
+
+  const renderTreeBranch = (node: TreeFolderNode, depth: number): React.ReactNode => (
+    <>
+      {node.folders.map((folder) => {
+        const isCollapsed = collapsedFolders.has(folder.path);
+        return (
+          <div key={folder.path}>
+            <button
+              type="button"
+              onClick={() => toggleFolder(folder.path)}
+              style={{ paddingLeft: `${12 + depth * 18}px` }}
+              className="flex w-full items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[#fbfbfa] py-2.5 pr-4 text-left transition-colors hover:bg-[#f4f4f1]"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                {isCollapsed ? (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#737373]" />
+                )}
+                {isCollapsed ? (
+                  <Folder className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.7} />
+                ) : (
+                  <FolderOpen className="h-4 w-4 shrink-0 text-[var(--accent-teal)]" strokeWidth={1.7} />
+                )}
+                <span className="truncate font-mono text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  {folder.name}/
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                {folder.flaggedCount > 0 && (
+                  <span className="rounded bg-[#fee2e2] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#b91c1c]">
+                    {folder.flaggedCount} flagged
+                  </span>
+                )}
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  {folder.totalCount} {folder.totalCount === 1 ? 'file' : 'files'}
+                </span>
+              </div>
+            </button>
+
+            {!isCollapsed && renderTreeBranch(folder, depth + 1)}
+          </div>
+        );
+      })}
+
+      {node.files.map((item) => {
+        const isSelected = selectedId === item.id;
+        return (
+          <div key={item.id} className="border-b border-[var(--border-subtle)] last:border-b-0">
+            <button
+              type="button"
+              onClick={() => handleToggleRow(item)}
+              aria-expanded={isSelected}
+              style={{ paddingLeft: `${12 + depth * 18}px` }}
+              className={`flex w-full flex-wrap items-center justify-between gap-3 py-3 pr-4 text-left transition-colors ${
+                isSelected
+                  ? 'bg-[#f4f4f1] shadow-[inset_3px_0_0_#147a74]'
+                  : 'bg-white hover:bg-[#fafaf8]'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                {isSelected ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--accent-teal)]" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]" />
+                )}
+                <AssetIcon kind={item.assetKind} />
+                <span className="truncate font-mono text-[12.5px] font-medium text-[var(--text-primary)]">
+                  {getFileName(item.relativePath)}
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="hidden text-[12px] text-[var(--text-secondary)] md:inline">
+                  {item.finding}
+                </span>
+                <StatusPill status={item.status} />
+                <span className="hidden w-20 text-right font-mono text-[11.5px] text-[var(--text-muted)] sm:inline">
+                  {item.shortHash}
+                </span>
+              </div>
+            </button>
+
+            {isSelected && (
+              <div className="border-t border-[var(--border-subtle)]">
+                <ExpandedFindingsPanel
+                  item={item}
+                  copiedKey={copiedKey}
+                  onCopy={(k, t) => void handleCopy(k, t)}
+                  onUpdateItem={onUpdateItem}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
 
   const tabs: Array<{ id: FilterTab; label: string; count: number }> = [
     { id: 'needs-review', label: 'Needs review', count: counts.needsReview },
@@ -218,20 +667,18 @@ export default function TriageWorkspace({
               <Download className="h-3.5 w-3.5 text-[#525252]" strokeWidth={1.8} />
               Export lockfile
             </button>
-            <button
-              type="button"
-              onClick={() => setShowDisclosureModal(true)}
+            <Link
+              href={`/scans/${scanId}/disclosure`}
               className="inline-flex h-8 items-center rounded-md border border-[var(--border-strong)] bg-white px-3 text-[12.5px] font-medium text-[var(--text-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors hover:bg-neutral-50"
             >
               Draft disclosure
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowPublishModal(true)}
+            </Link>
+            <Link
+              href={`/label/${labelSlug}`}
               className="inline-flex h-8 items-center rounded-md bg-[#181818] px-3.5 text-[12.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#2b2b2b]"
             >
               Publish summary
-            </button>
+            </Link>
           </div>
         </div>
       </header>
@@ -310,19 +757,93 @@ export default function TriageWorkspace({
                 })}
               </div>
 
-              <div className="relative mb-2 w-full sm:w-52">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9ca3af]" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Filter files..."
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-white pl-8 pr-3 text-[12.5px] text-[var(--text-primary)] placeholder:text-[#9ca3af] focus:border-[var(--accent-teal)] focus:outline-none"
-                />
+              <div className="mb-2 flex w-full items-center gap-2 sm:w-auto">
+                <div className="relative flex-1 sm:w-48">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9ca3af]" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Filter files..."
+                    className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-white pl-8 pr-3 text-[12.5px] text-[var(--text-primary)] placeholder:text-[#9ca3af] focus:border-[var(--accent-teal)] focus:outline-none"
+                  />
+                </div>
+
+                {/* List / Tree toggle */}
+                <div
+                  role="group"
+                  aria-label="View mode"
+                  className="inline-flex h-8 shrink-0 items-center rounded-md border border-[var(--border-subtle)] bg-[#f4f4f1] p-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    aria-pressed={viewMode === 'list'}
+                    className={`inline-flex h-7 items-center gap-1 rounded px-2 text-[12px] font-medium transition-colors ${
+                      viewMode === 'list'
+                        ? 'bg-white text-[var(--text-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.05)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                    title="List view"
+                  >
+                    <List className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">List</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('tree')}
+                    aria-pressed={viewMode === 'tree'}
+                    className={`inline-flex h-7 items-center gap-1 rounded px-2 text-[12px] font-medium transition-colors ${
+                      viewMode === 'tree'
+                        ? 'bg-white text-[var(--text-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.05)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                    title="Folder tree view"
+                  >
+                    <FolderTree className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Tree</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Table Card */}
+            {/* Table Card (List view) or Folder Tree Card (Tree view) */}
+            {viewMode === 'tree' ? (
+              <div className="mt-3 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2 text-[12px] text-[var(--text-muted)]">
+                  <span>
+                    {allFolderPaths.length} {allFolderPaths.length === 1 ? 'folder' : 'folders'} ·{' '}
+                    {filteredItems.length} {filteredItems.length === 1 ? 'file' : 'files'}
+                  </span>
+                  {allFolderPaths.length > 0 && (
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setCollapsedFolders(new Set())}
+                        className="font-medium text-[var(--accent-teal)] hover:underline"
+                      >
+                        Expand all
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCollapsedFolders(new Set(allFolderPaths))}
+                        className="font-medium text-[var(--text-secondary)] hover:underline"
+                      >
+                        Collapse all
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {filteredItems.length === 0 ? (
+                  <div className="px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">
+                    No files match this filter.
+                  </div>
+                ) : (
+                  <div>{renderTreeBranch(fileTree, 0)}</div>
+                )}
+              </div>
+            ) : (
             <div className="mt-3 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] border-collapse text-left">
@@ -350,7 +871,8 @@ export default function TriageWorkspace({
                         return (
                           <React.Fragment key={item.id}>
                             <tr
-                              onClick={() => handleSelectRow(item)}
+                              onClick={() => handleToggleRow(item)}
+                              aria-expanded={isSelected}
                               className={`cursor-pointer transition-colors ${
                                 isSelected
                                   ? 'bg-[#f4f4f1] shadow-[inset_3px_0_0_#147a74]'
@@ -358,7 +880,12 @@ export default function TriageWorkspace({
                               }`}
                             >
                               <td className="px-4 py-3.5">
-                                <div className="flex items-center gap-2.5">
+                                <div className="flex items-center gap-2">
+                                  {isSelected ? (
+                                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--accent-teal)]" />
+                                  ) : (
+                                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]" />
+                                  )}
                                   <AssetIcon kind={item.assetKind} />
                                   <span className="font-mono text-[12.5px] font-medium text-[var(--text-primary)]">
                                     {item.relativePath}
@@ -376,78 +903,16 @@ export default function TriageWorkspace({
                               </td>
                             </tr>
 
-                            {/* Compact inline triage controls when selected */}
+                            {/* Expanded findings + triage panel */}
                             {isSelected && (
-                              <tr className="bg-[#f9f9f6]">
-                                <td colSpan={4} className="border-t border-[var(--border-subtle)] px-5 py-3 shadow-[inset_3px_0_0_#147a74]">
-                                  <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span className="text-[11.5px] font-medium text-[var(--text-muted)]">
-                                        Mark as:
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onUpdateItem(
-                                            item.id,
-                                            'USER_DECLARED_HUMAN',
-                                            'human',
-                                            noteDraft,
-                                          )
-                                        }
-                                        className="rounded-md border border-[#bbf7d0] bg-[#f0fdf4] px-2.5 py-1 text-[11.5px] font-medium text-[#166534] hover:bg-[#dcfce7]"
-                                      >
-                                        Human-made
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onUpdateItem(
-                                            item.id,
-                                            'USER_DECLARED_AI',
-                                            'ai-gen',
-                                            noteDraft,
-                                          )
-                                        }
-                                        className="rounded-md border border-[#fde68a] bg-[#fffbeb] px-2.5 py-1 text-[11.5px] font-medium text-[#92400e] hover:bg-[#fef3c7]"
-                                      >
-                                        AI-generated
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onUpdateItem(
-                                            item.id,
-                                            'DISMISSED_EXEMPT',
-                                            'exempt',
-                                            noteDraft,
-                                          )
-                                        }
-                                        className="rounded-md border border-[var(--border-strong)] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-neutral-50"
-                                      >
-                                        Exempt
-                                      </button>
-                                      {item.status !== item.initialStatus && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            onUpdateItem(item.id, item.initialStatus, null, '')
-                                          }
-                                          className="ml-1 text-[11.5px] font-medium text-[var(--accent-teal)] hover:underline"
-                                        >
-                                          Reset
-                                        </button>
-                                      )}
-                                    </div>
-
-                                    <input
-                                      type="text"
-                                      value={noteDraft}
-                                      onChange={(e) => setNoteDraft(e.target.value)}
-                                      placeholder="Optional review note..."
-                                      className="h-7 w-full rounded border border-[var(--border-subtle)] bg-white px-2.5 text-[12px] text-[var(--text-primary)] placeholder:text-[#9ca3af] focus:border-[var(--accent-teal)] focus:outline-none sm:w-64"
-                                    />
-                                  </div>
+                              <tr>
+                                <td colSpan={4} className="border-t border-[var(--border-subtle)] p-0">
+                                  <ExpandedFindingsPanel
+                                    item={item}
+                                    copiedKey={copiedKey}
+                                    onCopy={(k, t) => void handleCopy(k, t)}
+                                    onUpdateItem={onUpdateItem}
+                                  />
                                 </td>
                               </tr>
                             )}
@@ -459,6 +924,7 @@ export default function TriageWorkspace({
                 </table>
               </div>
             </div>
+            )}
           </section>
 
           {/* Right: Scan Coverage Card */}
@@ -547,127 +1013,6 @@ export default function TriageWorkspace({
           </aside>
         </div>
       </main>
-
-      {/* Draft Disclosure Modal */}
-      {showDisclosureModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-[1px]"
-          onClick={() => setShowDisclosureModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-xl border border-[var(--border-subtle)] bg-white p-6 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold">Steamworks disclosure draft</h3>
-              <button
-                type="button"
-                onClick={() => setShowDisclosureModal(false)}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-neutral-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4 text-[13px] leading-[1.55]">
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-[var(--text-primary)]">
-                    Pre-Generated Content
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('pre', draft.preGenerated)}
-                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent-teal)]"
-                  >
-                    {copiedKey === 'pre' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedKey === 'pre' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-                <p className="text-[var(--text-secondary)]">{draft.preGenerated}</p>
-              </div>
-
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-[var(--text-primary)]">
-                    Live-Generated Content
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('live', draft.liveGenerated)}
-                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent-teal)]"
-                  >
-                    {copiedKey === 'live' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedKey === 'live' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-                <p className="text-[var(--text-secondary)]">{draft.liveGenerated}</p>
-              </div>
-            </div>
-
-            <p className="mt-4 text-[11.5px] leading-[1.45] text-[var(--text-muted)]">
-              {draft.note}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Publish Summary Preview Modal */}
-      {showPublishModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-[1px]"
-          onClick={() => setShowPublishModal(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-white p-6 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold">Publish Asset Ingredient Label</h3>
-              <button
-                type="button"
-                onClick={() => setShowPublishModal(false)}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-neutral-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mt-2 text-[13px] leading-[1.55] text-[var(--text-secondary)]">
-              Only aggregate counts and coverage metrics are shared publicly. Zero private file
-              paths or raw assets leave your browser.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[12.5px]">
-              <div>
-                <span className="text-[var(--text-muted)]">Total scanned</span>
-                <p className="font-mono font-semibold">{counts.total}</p>
-              </div>
-              <div>
-                <span className="text-[var(--text-muted)]">Left to review</span>
-                <p className="font-mono font-semibold">{counts.needsReview}</p>
-              </div>
-              <div>
-                <span className="text-[var(--text-muted)]">Flagged</span>
-                <p className="font-mono font-semibold text-[#b91c1c]">{counts.flagged}</p>
-              </div>
-              <div>
-                <span className="text-[var(--text-muted)]">Source paired</span>
-                <p className="font-mono font-semibold text-[var(--accent-teal)]">{counts.paired}</p>
-              </div>
-            </div>
-            <p className="mt-3 text-[11.5px] text-[var(--text-muted)]">
-              Publishing requires AWS Amplify Gen 3 backend connection (Better Auth + PostgreSQL
-              RLS).
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowPublishModal(false)}
-              className="mt-4 w-full rounded-lg bg-[#181818] py-2 text-[13px] font-medium text-white hover:bg-[#2b2b2b]"
-            >
-              Close preview
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
