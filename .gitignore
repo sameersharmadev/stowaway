@@ -20,3 +20,5 @@ amplify.local.json
 .DS_Store
 Thumbs.db
 *.log
+
+/amplify.local.json
